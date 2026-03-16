@@ -1,6 +1,6 @@
 # Manual: Agent Graphs
 
-[← Home](Home.md) | [Architecture](Manual-Architecture.md) | [Applications](Applications.md)
+[← Home](Home) | [Architecture](Manual-Architecture) | [Applications](Applications)
 
 This page documents the three LangGraph agents in `services/langgraph-api/agents/`. For each agent you will find:
 - An HTML diagram of the graph
@@ -525,6 +525,6 @@ The deployment uses the **in-memory LangGraph checkpointer** (LangGraph CLI open
 
 ## See Also
 
-- [Architecture](Manual-Architecture.md) — System-level request flow
-- [Applications](Applications.md) — Service overview with ports and dependencies
-- [Configuration and Secrets](Manual-Configuration-and-Secrets.md) — Per-node model configuration
+- [Architecture](Manual-Architecture) — System-level request flow
+- [Applications](Applications) — Service overview with ports and dependencies
+- [Configuration and Secrets](Manual-Configuration-and-Secrets) — Per-node model configuration

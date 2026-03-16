@@ -1,6 +1,6 @@
 # Manual: Deployment — Kubernetes
 
-[← Home](Home.md) | [Docker Deployment](Manual-Deployment-Docker.md) | [Configuration](Manual-Configuration-and-Secrets.md) | [Operations](Manual-Operations-and-Troubleshooting.md)
+[← Home](Home) | [Docker Deployment](Manual-Deployment-Docker) | [Configuration](Manual-Configuration-and-Secrets) | [Operations](Manual-Operations-and-Troubleshooting)
 
 Two deployment paths are supported:
 
@@ -281,6 +281,6 @@ kubectl describe pvc postgres-data
 
 ## See Also
 
-- [Docker Deployment](Manual-Deployment-Docker.md) — Legacy Docker Compose
-- [Configuration and Secrets](Manual-Configuration-and-Secrets.md) — All env vars and secret handling
-- [Operations and Troubleshooting](Manual-Operations-and-Troubleshooting.md) — Day-2 ops and log viewing
+- [Docker Deployment](Manual-Deployment-Docker) — Legacy Docker Compose
+- [Configuration and Secrets](Manual-Configuration-and-Secrets) — All env vars and secret handling
+- [Operations and Troubleshooting](Manual-Operations-and-Troubleshooting) — Day-2 ops and log viewing
