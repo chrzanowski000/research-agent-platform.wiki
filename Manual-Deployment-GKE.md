@@ -73,7 +73,7 @@ This takes ~30 seconds and is only needed once per project. `container.googleapi
 
 ### Step 4 — Create a GKE cluster
 
-> **You can skip this step.** The deploy scripts (`deploy-gke.sh` / `deploy-helm-gke.sh`) automatically create the cluster if it doesn't exist when `GKE_CLUSTER` is set. Use `AUTOPILOT=1` to create an Autopilot cluster, or omit it for Standard. See Part 5 for details.
+> **You can skip this step.** The deploy scripts (`deploy-gke.sh` / `deploy-helm-gke.sh`) automatically create the cluster if it doesn't exist when `GKE_CLUSTER` is set. By default the scripts create a **Standard cluster** (fixed nodes, ~$50–60/month). Set `AUTOPILOT=1` for an Autopilot cluster with zero idle cost. See Part 5 for details.
 
 If you prefer to create the cluster manually, choose one mode:
 
@@ -227,6 +227,8 @@ This creates `app-secrets` in the `agents` namespace. The script fetches cluster
 
 **Automated — Kustomize (1Password CLI):**
 
+> **Important:** The script defaults to the `agents` namespace. Kustomize deploys to `default` — you **must** set `K8S_NAMESPACE=default` or the secret will be created in the wrong namespace.
+
 ```bash
 GKE_CLUSTER=agents-cluster \
 GCP_PROJECT=YOUR_PROJECT_ID \
@@ -265,13 +267,13 @@ kubectl get secret app-secrets -n agents   # Helm
 kubectl get secret app-secrets -n default  # Kustomize
 ```
 
-> **Note:** The 1Password-based approach is the current supported method and is considered temporary. Future alternatives using GCP Secret Manager with External Secrets Operator or Workload Identity Federation will be documented separately once implemented. These approaches avoid storing secrets in local shell sessions entirely.
+> **Note:** For production deployments, consider GCP Secret Manager with External Secrets Operator or Workload Identity Federation as alternatives to 1Password CLI (not yet documented). These approaches avoid storing secrets in local shell sessions entirely.
 
 ---
 
 ## Part 5a — Deploy with Kustomize
 
-Kustomize deploys all resources into the **`default` namespace.
+Kustomize deploys all resources into the **`default`** namespace.
 
 ### Step 9 — Install the nginx ingress controller
 
@@ -362,7 +364,7 @@ Helm deploys all resources into the **`agents` namespace**.
 
 ### Step 9 — Install the nginx ingress controller
 
-Same as Kustomize Step 9 above.
+Same as Part 5a Step 9 — install the nginx ingress controller before deploying.
 
 ### Step 10 — (Optional) Set a hostname
 
@@ -470,10 +472,12 @@ kubectl logs <pod-name> -n <namespace>
 
 ### `CrashLoopBackOff` — exec format error (Apple Silicon)
 
-**Cause:** Images were built on an Apple Silicon Mac (ARM64) but GKE nodes run x86_64. Pod logs show:
+**Symptom:** Pod logs show:
 ```
 exec /usr/local/bin/docker-entrypoint.sh: exec format error
 ```
+
+**Cause:** Images were built on an Apple Silicon Mac (ARM64) but GKE nodes run x86_64.
 
 **Fix:** The build script already includes `--platform linux/amd64`. Rebuild with a new tag and redeploy:
 
@@ -552,15 +556,62 @@ On Autopilot clusters, LoadBalancer provisioning takes 3–5 minutes. Wait and r
 ```bash
 kubectl get storageclass
 # Should show: standard-rwo (default on GKE)
-kubectl describe pvc langgraph-data
-kubectl describe pvc postgres-data-postgres-0
+kubectl describe pvc langgraph-data            # Kustomize only
+kubectl describe pvc postgres-data-postgres-0  # Helm (agents namespace)
 ```
 
 If the storage class name differs, update `storageClassName` in `infrastructure/k8s/gke/langgraph-data-pvc.yaml` (Kustomize) or `values-gke.yaml` (Helm).
 
+### Postgres `CrashLoopBackOff` — `initdb` directory not empty / `lost+found`
+
+**Symptom:** `postgres-0` keeps restarting. Logs show:
+
+```
+initdb: error: directory "/var/lib/postgresql/data" exists but is not empty
+initdb: detail: It contains a lost+found directory, perhaps due to it being a mount point.
+initdb: hint: Using a mount point directly as the data directory is not recommended.
+Create a subdirectory under the mount point.
+```
+
+`persistence-api` also crashes because it can't reach postgres:
+```
+psycopg2.OperationalError: could not translate host name "postgres" to address: Name or service not known
+```
+
+**Root cause:** GKE provisions PVCs with an ext4 filesystem that places a `lost+found` directory at the volume root. When postgres is mounted directly at `/var/lib/postgresql/data`, it sees this directory and refuses to initialize. This happens on **every fresh PVC** on GKE.
+
+**The permanent fix** is `PGDATA=/var/lib/postgresql/data/pgdata` — already set in the Helm chart's StatefulSet. This tells postgres to use a subdirectory inside the mount, so `lost+found` is ignored.
+
+**Important:** `PGDATA` is an env var in the StatefulSet, **not baked into the Docker image** — rebuilding images does nothing. The fix only takes effect when the pod restarts with the updated StatefulSet *and* has a fresh PVC. An existing PVC that was created before `PGDATA` was set will still fail because the old volume layout is incompatible.
+
+**Steps to resolve:**
+
+```bash
+# 1. Scale down postgres
+kubectl scale statefulset postgres --replicas=0 -n agents
+
+# 2. Delete the stale PVC (required — the PGDATA fix alone is not enough on old volumes)
+kubectl delete pvc postgres-data-postgres-0 -n agents
+
+# 3. Scale back up — Kubernetes provisions a new clean PVC
+#    This time postgres writes into pgdata/ subdirectory and ignores lost+found
+kubectl scale statefulset postgres --replicas=1 -n agents
+
+# 4. Wait for postgres to become Ready, then restart persistence-api
+kubectl rollout restart deployment/persistence-api -n agents
+```
+
+Verify postgres started cleanly:
+```bash
+kubectl logs postgres-0 -n agents
+# Should end with: database system is ready to accept connections
+```
+
+> **Warning:** Deleting the PVC destroys all stored data. Only do this on a fresh or test deployment where data loss is acceptable.
+
 ### Ingress returns 404
 
-**Cause:** nginx ingress controller not registered the Ingress resource, or `ingressClassName: nginx` mismatch.
+**Cause:** nginx ingress controller has not registered the Ingress resource, or there is an `ingressClassName: nginx` mismatch.
 
 **Diagnose:**
 ```bash
@@ -570,7 +621,14 @@ kubectl get ingressclass
 kubectl describe ingress agents-ingress -n <namespace>
 ```
 
-### Chat UI calls wrong API URL (CORS errors / "agent.local")
+**Fix:** Ensure the nginx ingress controller is installed (Part 5a/5b Step 9) and that `ingressClassName: nginx` is set in the Ingress resource. If the class is missing, reinstall the controller:
+```bash
+helm install ingress-nginx ingress-nginx/ingress-nginx \
+  --namespace ingress-nginx \
+  --create-namespace
+```
+
+### Chat UI shows CORS errors or requests go to "agent.local"
 
 **Symptom:** The browser console shows CORS errors or failed requests to `http://agent.local/api/...` even though your cluster is running at a different IP.
 
@@ -604,6 +662,78 @@ After redeployment, clear any stale `?apiUrl=` query parameter from your browser
 
 > **Note for local Docker Desktop:** `build-images.sh` (local build script) still uses `http://agent.local/api` as default, which is correct for local development. Only GKE builds use `/api`.
 
+### Error: URL constructor: /api/threads is not a valid URL
+
+**Symptom:** The chat UI shows `An error occurred. Please try again. Error: URL constructor: /api/threads is not a valid URL`.
+
+**Cause:** The image correctly uses `/api` as a relative URL, but the LangGraph SDK requires an absolute URL. This was a bug in `Stream.tsx` and `Thread.tsx` — both providers were passing the relative URL directly to the SDK without resolving it to an absolute URL first.
+
+**Fix:** Both providers now resolve relative URLs using `window.location.origin` before passing them to the SDK. This fix ships in image tag `v1.4` or later. Rebuild and redeploy if you are on an older tag:
+
+```bash
+GCP_PROJECT=YOUR_PROJECT_ID GCP_REGION=europe-west1 IMAGE_TAG=v1.4 \
+  ./scripts/build-and-push-gke.sh
+
+# Helm:
+GCP_PROJECT=YOUR_PROJECT_ID GCP_REGION=europe-west1 \
+  GKE_CLUSTER=agents-cluster IMAGE_TAG=v1.4 AUTOPILOT=1 \
+  ./scripts/deploy-helm-gke.sh
+```
+
+Open the app in a **fresh tab** with no `?apiUrl=` in the URL.
+
+---
+
+## Scaling
+
+### Scale a deployment to zero (pause)
+
+Useful when you want to stop a service temporarily without deleting it.
+
+```bash
+# Helm (agents namespace)
+kubectl scale deployment persistence-api --replicas=0 -n agents
+kubectl scale deployment langgraph-api --replicas=0 -n agents
+kubectl scale deployment chat-ui --replicas=0 -n agents
+kubectl scale deployment duckling --replicas=0 -n agents
+
+# Kustomize (default namespace)
+kubectl scale deployment persistence-api --replicas=0
+kubectl scale deployment langgraph-api --replicas=0
+```
+
+### Scale back up
+
+```bash
+# Helm (agents namespace)
+kubectl scale deployment persistence-api --replicas=1 -n agents
+kubectl scale deployment langgraph-api --replicas=1 -n agents
+
+# Kustomize (default namespace)
+kubectl scale deployment persistence-api --replicas=1
+kubectl scale deployment langgraph-api --replicas=1
+```
+
+### Scale postgres (StatefulSet)
+
+```bash
+kubectl scale statefulset postgres --replicas=0 -n agents  # pause
+kubectl scale statefulset postgres --replicas=1 -n agents  # resume
+```
+
+> **Note:** Scaling postgres to zero stops the database. `persistence-api` and `langgraph-api` will error until postgres is back up. If you scale postgres back up, restart the dependent services:
+> ```bash
+> kubectl rollout restart deployment/persistence-api deployment/langgraph-api -n agents
+> ```
+
+### Scale to multiple replicas
+
+```bash
+kubectl scale deployment langgraph-api --replicas=3 -n agents
+```
+
+Replicas share the same node pool — on Autopilot, GKE automatically provisions additional nodes as needed.
+
 ---
 
 ## Tear Down
@@ -614,6 +744,10 @@ kubectl delete -k infrastructure/k8s/gke
 
 # Remove deployed resources — Helm:
 helm uninstall agents -n agents
+
+# Remove the nginx ingress controller (installed separately):
+helm uninstall ingress-nginx -n ingress-nginx
+kubectl delete namespace ingress-nginx
 
 # Delete secrets:
 kubectl delete secret app-secrets -n agents   # Helm
