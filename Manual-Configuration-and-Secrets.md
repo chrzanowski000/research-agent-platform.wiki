@@ -1,6 +1,6 @@
 # Manual: Configuration and Secrets
 
-[← Home](Home.md) | [Architecture](Manual-Architecture.md) | [Kubernetes Deployment](Manual-Deployment-Kubernetes.md)
+[← Home](Home) | [Architecture](Manual-Architecture) | [Kubernetes Deployment](Manual-Deployment-Kubernetes)
 
 This page centralizes all configuration knowledge for the platform. Variables are grouped by service and annotated as secrets vs. non-secret config.
 
@@ -220,6 +220,6 @@ Output appears in the langgraph-api container logs on startup.
 
 ## See Also
 
-- [Kubernetes Deployment](Manual-Deployment-Kubernetes.md) — How secrets are injected
-- [Docker Deployment](Manual-Deployment-Docker.md) — Docker Compose secret handling
-- [Agent Graphs](Manual-Agent-Graphs.md) — Per-node model assignments
+- [Kubernetes Deployment](Manual-Deployment-Kubernetes) — How secrets are injected
+- [Docker Deployment](Manual-Deployment-Docker) — Docker Compose secret handling
+- [Agent Graphs](Manual-Agent-Graphs) — Per-node model assignments
