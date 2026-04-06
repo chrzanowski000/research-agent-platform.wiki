@@ -17,9 +17,9 @@ Welcome to the engineering wiki for **agents-self-reflect**, a multi-agent AI re
 New to the project? Read in this order:
 
 1. **[Overview](Overview)** — What the platform does and why it exists
-2. **[Applications](Applications)** — Every service explained (ports, deps, roles)
+2. **[Services](Services)** — Every service explained (ports, deps, roles)
 3. **[Manual: Architecture](Manual-Architecture)** — How requests flow through the system
-4. **[Demonstration](Demonstration)** — How to run a live demo end-to-end
+4. **[Demo Plan Unfinished](Demo-Plan-Unfinished)** — Draft plan for a future end-to-end demo
 
 Then pick a deployment guide based on your environment:
 
@@ -34,8 +34,8 @@ Then pick a deployment guide based on your environment:
 | Page | Description |
 |------|-------------|
 | [Overview](Overview) | Platform purpose, capabilities, and tech stack |
-| [Applications](Applications) | Per-service documentation |
-| [Demonstration](Demonstration) | End-to-end demo guide and example prompts |
+| [Services](Services) | Per-service documentation |
+| [Demo Plan Unfinished](Demo-Plan-Unfinished) | Draft demo plan and example prompts |
 | [Manual: Architecture](Manual-Architecture) | Request flow, agent pipeline, Mermaid diagrams |
 | [Manual: Agent Graphs](Manual-Agent-Graphs) | LangGraph node-by-node docs for all three agents |
 | [Manual: Deployment — Docker](Manual-Deployment-Docker) | Docker Compose setup and startup |
