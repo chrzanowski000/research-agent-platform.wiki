@@ -26,6 +26,7 @@ Then pick a deployment guide based on your environment:
 - Local Docker → **[Docker Deployment](Manual-Deployment-Docker)**
 - Local Kubernetes (Docker Desktop) → **[Kubernetes Deployment](Manual-Deployment-Kubernetes)**
 - Production (EKS) → **[Kubernetes Deployment](Manual-Deployment-Kubernetes)** (EKS section)
+- Production (GKE) → **[GKE Deployment](Manual-Deployment-GKE)**
 
 ---
 
@@ -40,6 +41,7 @@ Then pick a deployment guide based on your environment:
 | [Manual: Agent Graphs](Manual-Agent-Graphs) | LangGraph node-by-node docs for all three agents |
 | [Manual: Deployment — Docker](Manual-Deployment-Docker) | Docker Compose setup and startup |
 | [Manual: Deployment — Kubernetes](Manual-Deployment-Kubernetes) | K8s local, Helm, and EKS deployment |
+| [Manual: Deployment — GKE](Manual-Deployment-GKE) | Google Kubernetes Engine + Artifact Registry |
 | [Manual: Configuration and Secrets](Manual-Configuration-and-Secrets) | All env vars, secret management, 1Password flow |
 | [Manual: Operations and Troubleshooting](Manual-Operations-and-Troubleshooting) | Day-2 ops, logs, restarts, common failures |
 
